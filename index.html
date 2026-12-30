@@ -4,14 +4,14 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#3fa9ea" />
-    <meta name="description" content="A 3D endless runner along the Phnom Penh riverside." />
+    <meta name="description" content="A 3D endless runner through six famous places in Cambodia." />
     <link rel="icon" href="./icon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="./icon-192.png" />
     <link rel="manifest" href="./manifest.webmanifest" />
     <title>Phnom Penh Runner</title>
-    <script type="module" crossorigin src="./assets/index-B8lYwMYG.js"></script>
-    <link rel="modulepreload" crossorigin href="./assets/libraries-BPwW8s5_.js">
-    <link rel="stylesheet" crossorigin href="./assets/index-BlzJrWEk.css">
+    <script type="module" crossorigin src="./assets/index-CQmUEZv0.js"></script>
+    <link rel="modulepreload" crossorigin href="./assets/libraries-BfO9uWVC.js">
+    <link rel="stylesheet" crossorigin href="./assets/index-DQCvvQNR.css">
   </head>
   <body>
     <div id="game"></div>
@@ -77,6 +77,10 @@
           <span class="pill"><b data-value="distance">0</b> m</span>
           <span class="pill"><i class="coin" role="img" aria-label="Coins"></i><b data-value="coins">0</b></span>
         </div>
+        <div class="place" data-ui="place" role="status" hidden>
+          <span lang="km" data-value="place-khmer"></span>
+          <strong data-value="place"></strong>
+        </div>
         <p class="countdown" data-value="countdown" aria-live="assertive"></p>
       </section>
 
@@ -112,7 +116,7 @@
       <!-- The panel takes focus, not the button, so a late press on Space cannot skip the results. -->
       <section class="screen overlay" data-screen="game-over" role="dialog" aria-labelledby="over-title" hidden>
         <div class="panel" tabindex="-1" data-focus>
-          <h2 id="over-title">Game over</h2>
+          <h2 id="over-title" data-value="over-title">Game over</h2>
           <p class="new-best" data-ui="new-best" hidden>New best score!</p>
           <p class="final-score" data-value="score">0</p>
           <dl>
@@ -120,7 +124,8 @@
             <div><dt>Coins collected</dt><dd data-value="coins">0</dd></div>
             <div><dt>Best score</dt><dd data-value="best-score">0</dd></div>
           </dl>
-          <button type="button" class="button primary" data-action="start">Run again</button>
+          <button type="button" class="button primary" data-action="continue" hidden>Continue (1 time)</button>
+          <button type="button" class="button primary" data-action="start" data-ui="run-again">Run again</button>
           <button type="button" class="button" data-action="menu">Main menu</button>
         </div>
       </section>
