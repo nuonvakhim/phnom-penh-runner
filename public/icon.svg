@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <pattern id="krama" width="64" height="64" patternUnits="userSpaceOnUse">
+      <rect width="64" height="64" fill="#fffaf0" />
+      <path d="M0 0h32v32H0zM32 32h32v32H32z" fill="#d8323c" />
+    </pattern>
+  </defs>
+  <rect width="512" height="512" fill="#3fa9ea" />
+  <path d="M96 512c0-90 60-138 160-138s160 48 160 138z" fill="#ffc531" />
+  <rect x="136" y="352" width="240" height="78" rx="39" fill="url(#krama)" stroke="#a01f2a" stroke-width="8" />
+  <circle cx="122" cy="246" r="30" fill="#c98a5b" />
+  <circle cx="390" cy="246" r="30" fill="#c98a5b" />
+  <circle cx="256" cy="236" r="138" fill="#c98a5b" />
+  <path d="M114 226C108 128 172 78 256 78s148 50 142 148c-26-44-62-60-90-54-16-14-40-10-52 4-14-14-38-18-54-4-30-4-62 12-88 54z" fill="#1d1a1a" />
+  <ellipse cx="206" cy="248" rx="17" ry="24" fill="#1d1a1a" />
+  <ellipse cx="306" cy="248" rx="17" ry="24" fill="#1d1a1a" />
+  <path d="M204 302q52 46 104 0" fill="none" stroke="#7a2f26" stroke-width="13" stroke-linecap="round" />
+</svg>
