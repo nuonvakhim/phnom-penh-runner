@@ -43,6 +43,9 @@ export const SCORE = { perMetre: 1, perCoin: 10 };
 /** Countdown after a pause: number of steps, and seconds for each. */
 export const RESUME = { steps: 3, stepTime: 0.6 };
 
+/** After a crash: how often each run may go on, and the seconds of clear road ahead. */
+export const CONTINUE = { perRun: 1, clearTime: 1.5 };
+
 export const MOVEMENT = {
   laneChangeDuration: 0.2,
   jumpHeight: 1.7,
@@ -64,7 +67,8 @@ export const WORLD = {
 
 /**
  * Obstacle sizes in metres. `action` is how to pass it in its own lane:
- * 'jump', 'slide', or 'block' when the only way is another lane.
+ * 'jump', 'slide', or 'block' when the only way is another lane. Each
+ * environment lists the types it uses, and needs at least one of each action.
  */
 export const OBSTACLES = {
   barrier: { action: 'jump', width: 2, length: 0.35, bottom: 0, top: 0.82 },
@@ -72,6 +76,32 @@ export const OBSTACLES = {
   banner: { action: 'slide', width: 2.2, length: 0.2, bottom: 1.2, top: 2.5 },
   tukTuk: { action: 'block', width: 1.7, length: 3.2, bottom: 0, top: 2.1 },
   foodCart: { action: 'block', width: 1.7, length: 2, bottom: 0, top: 2.3 },
+  // Central Market.
+  fruitCrates: { action: 'jump', width: 1.9, length: 0.75, bottom: 0, top: 0.9 },
+  clothesRail: { action: 'slide', width: 2.2, length: 0.2, bottom: 1.2, top: 2.5 },
+  marketStall: { action: 'block', width: 1.9, length: 1.9, bottom: 0, top: 2.3 },
+  cyclo: { action: 'block', width: 1.2, length: 2.6, bottom: 0, top: 1.95 },
+  // Wat Phnom.
+  lotusBaskets: { action: 'jump', width: 1.9, length: 0.9, bottom: 0, top: 0.95 },
+  garlandArch: { action: 'slide', width: 2.2, length: 0.2, bottom: 1.2, top: 2.5 },
+  tourVan: { action: 'block', width: 1.85, length: 3.45, bottom: 0, top: 2.1 },
+  flowerCart: { action: 'block', width: 1.7, length: 1.9, bottom: 0, top: 2.2 },
+  // Koh Pich.
+  trafficCones: { action: 'jump', width: 1.9, length: 0.5, bottom: 0, top: 0.85 },
+  heightBar: { action: 'slide', width: 2.2, length: 0.25, bottom: 1.2, top: 2.5 },
+  suv: { action: 'block', width: 1.85, length: 3.45, bottom: 0, top: 1.95 },
+  planter: { action: 'block', width: 1.6, length: 1.6, bottom: 0, top: 2.35 },
+  // Angkor Wat.
+  fallenStones: { action: 'jump', width: 1.9, length: 0.8, bottom: 0, top: 0.88 },
+  rootArch: { action: 'slide', width: 2.25, length: 0.35, bottom: 1.2, top: 2.5 },
+  oxCart: { action: 'block', width: 1.7, length: 2.8, bottom: 0, top: 2.1 },
+  stoneStack: { action: 'block', width: 1.6, length: 1.6, bottom: 0, top: 2.15 },
+  // Koh Rong.
+  driftwood: { action: 'jump', width: 1.9, length: 0.6, bottom: 0, top: 0.8 },
+  sandcastle: { action: 'jump', width: 1.5, length: 1.2, bottom: 0, top: 0.95 },
+  fishingNet: { action: 'slide', width: 2.2, length: 0.2, bottom: 1.2, top: 2.5 },
+  surfRack: { action: 'block', width: 1.85, length: 1, bottom: 0, top: 2.3 },
+  beachBoat: { action: 'block', width: 1.65, length: 3.35, bottom: 0, top: 2.03 },
 };
 
 /** Dara's collision box, slightly smaller than the model to feel forgiving. */
@@ -170,5 +200,3 @@ export const CAMERA = {
   near: 0.1,
   far: 160,
 };
-
-export const FOG = { near: 45, far: 130 };

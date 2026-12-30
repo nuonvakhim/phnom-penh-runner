@@ -55,7 +55,7 @@ export class PlayerProgress {
     return this.wear(item);
   }
 
-  /** Banks the coins of a finished run. Returns whether it set a new best score. */
+  /** Adds the coins of a run and keeps the best results. Returns whether it set a new best score. */
   recordRun({ score, distance, coins }) {
     const isNewBest = score > this.data.bestScore;
     this.data.coins += coins;

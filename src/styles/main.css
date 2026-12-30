@@ -443,6 +443,55 @@ button:focus-visible {
   -webkit-text-stroke: 0.12em var(--ink);
 }
 
+/* Name of a new place. It sits in the sky, so it never covers the road. */
+.place {
+  position: absolute;
+  top: max(calc(var(--safe-top) + 140px), 15vh);
+  left: 50%;
+  display: grid;
+  justify-items: center;
+  width: max-content;
+  max-width: 92vw;
+  padding: 10px 26px 14px;
+  border-radius: 22px;
+  /* Krama check along the bottom edge. */
+  background:
+    repeating-conic-gradient(var(--red) 0 25%, #fff 0 50%) 0 100% / 12px 6px repeat-x,
+    var(--paper);
+  text-align: center;
+  translate: -50% 0;
+  /* Its end hides the element, see UIManager. */
+  animation: announce 3.2s ease-out both;
+}
+
+.place strong {
+  font-size: clamp(1.25rem, 5vmin, 1.9rem);
+  font-weight: 900;
+  line-height: 1.15;
+}
+
+.place [lang='km'] {
+  font-weight: 700;
+}
+
+@keyframes announce {
+  0%,
+  100% {
+    opacity: 0;
+  }
+
+  10%,
+  85% {
+    opacity: 1;
+  }
+}
+
+@media (min-aspect-ratio: 6/5) {
+  .place {
+    top: var(--safe-top);
+  }
+}
+
 /* ---------- Pause and game over ---------- */
 
 .overlay {
@@ -556,8 +605,22 @@ button:focus-visible {
   [data-screen='settings'] .panel h2,
   .panel .choice,
   [data-screen='settings'] .panel .primary,
-  [data-screen='game-over'] .panel .new-best {
+  .panel [data-action='continue'] {
     grid-column: 1 / -1;
+  }
+
+  /* The score, below "New best score!" if that shows, stands beside the list. */
+  .panel .new-best {
+    grid-area: 2 / 1;
+  }
+
+  .panel .final-score,
+  .panel dl {
+    grid-row: 2 / span 2;
+  }
+
+  .panel .new-best:not([hidden]) + .final-score {
+    grid-row: 3;
   }
 
   .panel h2 {

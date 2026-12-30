@@ -1,4 +1,4 @@
-import { Group, Mesh, MeshLambertMaterial } from 'three';
+import { Group, Mesh } from 'three';
 import { WORLD } from '../config/constants.js';
 import { CoinManager } from './CoinManager.js';
 import { CoursePlanner } from './CoursePlanner.js';
@@ -13,42 +13,44 @@ import { SceneryManager } from './SceneryManager.js';
  * group moves, so Dara stays near the origin, where rendering is precise.
  */
 export class WorldGenerator {
-  constructor(random = Math.random) {
+  constructor(environments, material, random = Math.random) {
     this.object = new Group();
     this.object.name = 'World';
     this.track = new Group();
     this.track.name = 'Track';
 
-    this.planner = new CoursePlanner(random);
-    /** Shared by everything built from coloured parts. */
-    this.material = new MeshLambertMaterial({ vertexColors: true });
-    this.scenery = new SceneryManager(this.material, random);
-    this.road = new RoadManager(this.material, this.scenery);
-    this.obstacles = new ObstacleManager(this.material);
+    this.environments = environments;
+    this.material = material;
+    this.planner = new CoursePlanner(random, (at) => environments.zoneAt(at).assets.typesByAction);
+    this.road = new RoadManager(material, new SceneryManager(material, random), environments);
+    this.obstacles = new ObstacleManager(material);
     this.coins = new CoinManager();
     this.track.add(this.road.object, this.obstacles.object);
-    this.object.add(this.track, this.coins.object);
+    this.object.add(this.track, this.coins.object, environments.object);
   }
 
   update(distance, delta) {
+    // The order matters: the street decides where a new environment begins, and
+    // only then may obstacles be planned there.
+    this.environments.update(distance);
     this.track.position.z = distance;
     this.road.update(distance);
     this.obstacles.update(distance);
     while (this.planner.nextRowAt < distance + WORLD.visibleAhead) {
       const row = this.planner.planRow();
-      this.obstacles.spawnRow(row);
+      this.obstacles.spawnRow(row, this.environments.zoneAt(row.at).assets.obstacles);
       this.coins.spawn(row.coins);
     }
     this.coins.update(distance, delta);
   }
 
   /**
-   * One mesh of everything that may appear later. Drawing it once sends all
-   * models to the graphics card before the run, not during it.
+   * Everything that may appear in the first environment. Drawing it once sends
+   * all models to the graphics card before the run, not during it.
    */
   createWarmUpObject() {
     const group = new Group();
-    for (const geometry of [...this.scenery.allGeometries, ...this.obstacles.allGeometries]) {
+    for (const geometry of this.environments.home.allGeometries) {
       const mesh = new Mesh(geometry, this.material);
       mesh.frustumCulled = false;
       group.add(mesh);
@@ -58,6 +60,7 @@ export class WorldGenerator {
 
   /** Back to the starting line with a new random course. */
   reset() {
+    this.environments.reset();
     this.planner.reset();
     this.road.reset();
     this.obstacles.reset();
@@ -66,10 +69,7 @@ export class WorldGenerator {
   }
 
   dispose() {
-    this.road.dispose();
     this.obstacles.dispose();
     this.coins.dispose();
-    this.scenery.dispose();
-    this.material.dispose();
   }
 }

@@ -100,7 +100,7 @@ export class PlayerMovement {
     return this.speed === 0 && !this.isCrashed;
   }
 
-  /** Stops running. Only falling to the ground continues, until reset(). */
+  /** Stops running. Only falling to the ground continues, until recover() or reset(). */
   crash() {
     this.isCrashed = true;
     this.speed = 0;
@@ -109,6 +109,15 @@ export class PlayerMovement {
     this.slideTime = 0;
     this.slideOnLanding = false;
     this.jumpBuffer = 0;
+  }
+
+  /** Gets up after a crash, on the ground and at the same place. */
+  recover() {
+    this.isCrashed = false;
+    this.speed = DIFFICULTY.startSpeed; // Jogs on the spot until the run goes on.
+    this.y = 0;
+    this.velocityY = 0;
+    this.isGrounded = true;
   }
 
   update(delta) {

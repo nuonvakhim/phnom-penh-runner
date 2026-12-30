@@ -15,11 +15,12 @@ const SKIN = 0xc98a5b;
  * around the origin; position them with place().
  */
 
-export function palm(height = 6.5) {
+/** Coconut palm; its top leans `reach` metres towards +X. */
+export function palm(height = 6.5, reach = 0.72) {
   const parts = [];
   let bottom = [0, 0, 0];
   for (let i = 1; i <= 4; i += 1) {
-    const top = [0.045 * i * i, (height * i) / 4, 0];
+    const top = [(reach / 16) * i * i, (height * i) / 4, 0];
     parts.push(beam(i % 2 ? TRUNK : 0x8b6540, bottom, top, 0.3 - i * 0.03));
     bottom = top;
   }

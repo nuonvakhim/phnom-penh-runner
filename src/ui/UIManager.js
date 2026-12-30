@@ -27,6 +27,10 @@ export class UIManager {
     /** Screen that Back returns to. */
     this.parent = 'menu';
     this.newBest = root.querySelector('[data-ui="new-best"]');
+    this.continueButton = root.querySelector('[data-action="continue"]');
+    this.runAgain = root.querySelector('[data-ui="run-again"]');
+    this.place = root.querySelector('[data-ui="place"]');
+    this.place.addEventListener('animationend', () => this.hidePlace());
     root.addEventListener('click', this.#onClick);
   }
 
@@ -43,6 +47,7 @@ export class UIManager {
       start: handlers.start,
       pause: handlers.pause,
       resume: handlers.resume,
+      continue: handlers.continue,
       menu: handlers.menu,
       characters: () => this.#browse('characters'),
       shop: () => this.#browse('shop'),
@@ -171,6 +176,17 @@ export class UIManager {
     this.#write('coins', score.coins);
   }
 
+  /** Shows the name of a new place for a few seconds; the length is in main.css. */
+  announcePlace({ name, khmerName }) {
+    this.#write('place', name);
+    this.#write('place-khmer', khmerName);
+    this.place.hidden = false;
+  }
+
+  hidePlace() {
+    this.place.hidden = true;
+  }
+
   showPause() {
     this.#show('pause');
   }
@@ -180,9 +196,13 @@ export class UIManager {
     this.#write('countdown', number > 0 ? String(number) : '');
   }
 
-  showGameOver(score, isNewBest) {
+  /** The most important button is red: Continue while that is possible. */
+  showGameOver(score, isNewBest, canContinue) {
     this.updateScore(score);
     this.newBest.hidden = !isNewBest;
+    this.#write('over-title', canContinue ? 'You crashed!' : 'Game over');
+    this.continueButton.hidden = !canContinue;
+    this.runAgain.classList.toggle('primary', !canContinue);
     this.#show('game-over');
   }
 

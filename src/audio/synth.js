@@ -43,6 +43,36 @@ function mallet(buffer, start, note, volume, length = 0.7) {
   });
 }
 
+/** Bright electronic pluck. */
+function pluck(buffer, start, note, volume, length = 0.45) {
+  const w = TAU * midiToHz(note);
+  add(buffer, start, length, (t) => {
+    const attack = Math.min(1, t / 0.004);
+    const bright = Math.exp(-9 * t);
+    const wave = Math.sin(w * t) + 0.5 * bright * Math.sin(2 * w * t) + 0.33 * bright * Math.sin(3 * w * t);
+    return volume * attack * Math.exp(-4.5 * t) * wave;
+  });
+}
+
+/** Soft bamboo flute, like a khloy: breathes in slowly and trembles a little. */
+function flute(buffer, start, note, volume, length = 0.8) {
+  const w = TAU * midiToHz(note);
+  add(buffer, start, length, (t) => {
+    const envelope = Math.min(1, t / 0.06, (length - t) / 0.3);
+    const phase = w * t + 0.12 * Math.sin(TAU * 5 * t) * Math.min(1, t / 0.3);
+    return volume * envelope * (Math.sin(phase) + 0.22 * Math.sin(2 * phase) + 0.08 * Math.sin(3 * phase));
+  });
+}
+
+/** Large bronze gong that rings for a long time. */
+function gong(buffer, start, volume) {
+  add(buffer, start, 3.5, (t) => {
+    const low = Math.sin(TAU * 98 * t) * Math.exp(-1.1 * t);
+    const high = 0.4 * Math.sin(TAU * 163 * t) * Math.exp(-2 * t) + 0.25 * Math.sin(TAU * 271 * t) * Math.exp(-3.5 * t);
+    return volume * Math.min(1, t / 0.02) * (low + high);
+  });
+}
+
 function bass(buffer, start, note, volume, length) {
   const w = TAU * midiToHz(note);
   add(buffer, start, length, (t) => {
@@ -146,45 +176,139 @@ const EFFECTS = {
   },
 };
 
-/*
- * Background music: an original 16-bar tune on a five-note scale, which is
- * common in Khmer music. Each letter is an eighth note; '.' is a rest.
- */
-const TEMPO = 126;
-const NOTES = { c: 72, d: 74, e: 76, g: 79, a: 81, C: 84, D: 86, E: 88 };
-const MELODY = [
-  'g.age.g. a.gedc..', 'e.gae.d. c.dea...', 'g.age.g. C.agede.', 'd.ede.g. c.......',
-  'C.CaC.D. E.DCa.g.', 'a.aga.C. a.ged...', 'C.CaC.D. E.DCa.C.', 'D.CaC.a. g.a.....',
-];
-/** One bass note for each bar. */
-const BASS = [48, 45, 48, 45, 48, 43, 43, 48, 45, 41, 41, 43, 45, 41, 43, 43];
+/** Small hand cymbals, like the chhing that keeps time in Khmer music. */
+function cymbal(buffer, start, volume) {
+  add(buffer, start, 0.32, (t) => {
+    const ring = Math.sin(TAU * 2637 * t) + 0.6 * Math.sin(TAU * 3951 * t) + 0.4 * Math.sin(TAU * 5920 * t);
+    return volume * Math.min(1, t / 0.001) * ring * Math.exp(-14 * t);
+  });
+}
 
-function music() {
-  const eighth = 60 / TEMPO / 2;
+/*
+ * Background music: original 16-bar tunes on five-note scales, which are
+ * common in Khmer music. Each letter is an eighth note; '.' is a rest. There is
+ * one bass note for each bar. `drums` are the steps of the low drum in a bar.
+ */
+const TUNES = {
+  /** Relaxed and bright. */
+  riverside: {
+    tempo: 126,
+    notes: { c: 72, d: 74, e: 76, g: 79, a: 81, C: 84, D: 86, E: 88 },
+    melody: [
+      'g.age.g. a.gedc..', 'e.gae.d. c.dea...', 'g.age.g. C.agede.', 'd.ede.g. c.......',
+      'C.CaC.D. E.DCa.g.', 'a.aga.C. a.ged...', 'C.CaC.D. E.DCa.C.', 'D.CaC.a. g.a.....',
+    ],
+    bass: [48, 45, 48, 45, 48, 43, 43, 48, 45, 41, 41, 43, 45, 41, 43, 43],
+    drums: [0, 3, 4],
+  },
+  /** Faster, in a minor mood, with cymbals: the bustle of the market. */
+  centralMarket: {
+    tempo: 142,
+    notes: { a: 69, c: 72, d: 74, e: 76, g: 79, A: 81, C: 84, D: 86 },
+    melody: [
+      'a.ceg.e. dcd.a.c.', 'c.deg.A. ged.e...', 'a.ceg.e. A.gedcd.', 'e.dcd.c. a.....cd',
+      'A.AgA.C. DCAge.g.', 'g.geg.A. CAg.e...', 'A.AgA.C. DCA.C.D.', 'C.Age.d. c.a.....',
+    ],
+    bass: [45, 45, 48, 43, 45, 48, 43, 45, 41, 41, 43, 48, 41, 43, 45, 45],
+    drums: [0, 2, 3, 5],
+    hasCymbals: true,
+  },
+  /** Slow and calm, with room between the notes: morning at the temple hill. */
+  watPhnom: {
+    tempo: 104,
+    notes: { f: 65, g: 67, a: 69, c: 72, d: 74, F: 77, G: 79, A: 81 },
+    melody: [
+      'c...d.c. a...g...', 'a.c.d... c.......', 'c...d.F. d...c...', 'a.g.a... g.......',
+      'F...G.F. d...c...', 'd.F.G... F.......', 'A...G.F. d.c.a...', 'g.a.c.a. f.......',
+    ],
+    bass: [41, 41, 46, 41, 41, 46, 48, 48, 46, 41, 46, 41, 41, 46, 48, 41],
+    drums: [0],
+    hasCymbals: true,
+  },
+  /** City lights: a steady dance beat with an electronic lead. */
+  kohPich: {
+    tempo: 118,
+    notes: { a: 69, c: 72, d: 74, e: 76, g: 79, A: 81, C: 84, D: 86, E: 88 },
+    melody: [
+      'a..c..e. d.c.a...', 'a..c..e. g.e.d...', 'a..c..e. A.g.e...', 'd..e..g. e.......',
+      'A..g..e. A.C.A...', 'g..e..d. e.g.e...', 'A..C..D. E.D.C.A.', 'g..e..d. a.......',
+    ],
+    bass: [45, 41, 45, 48, 45, 41, 43, 45, 41, 45, 48, 43, 41, 43, 48, 45],
+    drums: [0, 2, 4, 6],
+    lead: pluck,
+  },
+  /** Slow and ceremonial, with a flute and a gong: sunrise at the temple. */
+  angkor: {
+    tempo: 88,
+    notes: { d: 62, e: 64, g: 67, a: 69, b: 71, D: 74, E: 76, G: 79 },
+    melody: [
+      'd...e.g. a.......', 'b.a.g.e. g.......', 'a...b.D. b.a.g...', 'e.g.a.g. d.......',
+      'D...E.D. b...a...', 'b.D.E... D.......', 'G...E.D. b.a.b...', 'a.g.e.g. d.......',
+    ],
+    bass: [38, 45, 43, 43, 38, 43, 40, 38, 43, 45, 43, 38, 43, 40, 45, 38],
+    drums: [0, 4],
+    hasCymbals: true,
+    hasGong: true,
+    lead: flute,
+  },
+  /** Holiday mood: a happy tune with strummed chords off the beat. */
+  kohRong: {
+    tempo: 112,
+    notes: { g: 67, a: 69, c: 72, d: 74, e: 76, G: 79, A: 81, C: 84 },
+    melody: [
+      'e.Ge.dc. d.e.c...', 'e.Ge.dc. a.c.g...', 'c.de.G.A G.e.d...', 'e.dc.a.g c.......',
+      'A.CA.G.e G.A.G...', 'e.Ge.d.c d.e.d...', 'A.CA.G.e G.e.c...', 'd.ec.a.g c.......',
+    ],
+    bass: [48, 43, 48, 41, 48, 43, 41, 48, 41, 48, 48, 43, 41, 48, 43, 48],
+    drums: [0, 3, 6],
+    hasStrums: true,
+  },
+};
+
+function music({
+  tempo,
+  notes,
+  melody,
+  bass: bassNotes,
+  drums,
+  hasCymbals = false,
+  hasGong = false,
+  hasStrums = false,
+  lead = mallet,
+}) {
+  const eighth = 60 / tempo / 2;
   const bar = eighth * 8;
-  const buffer = seconds(bar * BASS.length);
+  const buffer = seconds(bar * bassNotes.length);
   const noise = createNoise(11);
 
-  MELODY.join(' ').split(' ').forEach((pattern, barIndex) => {
+  melody.join(' ').split(' ').forEach((pattern, barIndex) => {
     [...pattern.slice(0, 8)].forEach((letter, step) => {
       if (letter === '.') return;
       const start = barIndex * bar + step * eighth;
       const accent = step % 4 === 0 ? 0.34 : 0.26;
-      mallet(buffer, start, NOTES[letter], accent, 0.8);
-      mallet(buffer, start, NOTES[letter] - 12, accent * 0.45, 0.8); // Played in octaves.
+      lead(buffer, start, notes[letter], accent, 0.8);
+      lead(buffer, start, notes[letter] - 12, accent * 0.45, 0.8); // Played in octaves.
     });
   });
 
-  BASS.forEach((note, barIndex) => {
+  bassNotes.forEach((note, barIndex) => {
     const start = barIndex * bar;
     bass(buffer, start, note, 0.42, eighth * 3);
     bass(buffer, start + eighth * 3, note, 0.3, eighth * 2);
     bass(buffer, start + eighth * 6, note + 7, 0.3, eighth * 2);
-    for (const step of [0, 3, 4]) drum(buffer, start + step * eighth, step === 0 ? 0.4 : 0.26);
+    for (const step of drums) drum(buffer, start + step * eighth, step === 0 ? 0.4 : 0.26);
     drum(buffer, start + 6 * eighth, 0.24, 240, 150);
     for (let step = 0; step < 8; step += 1) {
       shaker(buffer, start + step * eighth, step % 2 ? 0.1 : 0.05, noise);
     }
+    if (hasGong && barIndex % 4 === 0) gong(buffer, start, 0.3);
+    if (hasStrums) {
+      for (const step of [2, 6]) {
+        // Open chord, one string after the other like a ukulele.
+        [24, 31, 36].forEach((up, string) => pluck(buffer, start + step * eighth + string * 0.014, note + up, 0.13, 0.22));
+      }
+    }
+    if (hasCymbals) for (const step of [2, 6]) cymbal(buffer, start + step * eighth, 0.05);
   });
   return buffer;
 }
@@ -198,10 +322,12 @@ function normalize(buffer) {
   return buffer;
 }
 
-export const SOUND_NAMES = [...Object.keys(EFFECTS), 'music'];
+export const EFFECT_NAMES = Object.keys(EFFECTS);
+export const TUNE_NAMES = Object.keys(TUNES);
 
-/** Returns the samples of a sound, between -1 and 1. */
-export const renderSound = (name) => normalize(name === 'music' ? music() : EFFECTS[name]());
+/** Returns the samples of an effect or a tune, between -1 and 1. */
+export const renderSound = (name) =>
+  normalize(name in TUNES ? music(TUNES[name]) : EFFECTS[name]());
 
 /** Wraps samples as a mono 16-bit WAV file. */
 export function encodeWav(samples) {

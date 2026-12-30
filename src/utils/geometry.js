@@ -85,6 +85,20 @@ export function place(parts, [x, y, z], turn = 0, scale = 1) {
   return parts;
 }
 
+/**
+ * Makes parts look lit from inside: colours brighter than white stay bright in
+ * weak evening light. `strengthAt(y)` can vary it with height, for floodlights.
+ */
+export function glow(parts, strengthAt = () => 2.4) {
+  for (const { attributes: { position, color } } of parts) {
+    for (let i = 0; i < color.count; i += 1) {
+      const strength = strengthAt(position.getY(i));
+      color.setXYZ(i, color.getX(i) * strength, color.getY(i) * strength, color.getZ(i) * strength);
+    }
+  }
+  return parts;
+}
+
 /** Joins parts into one geometry, which costs a single draw call. */
 export function mergeParts(parts) {
   const merged = mergeGeometries(parts);

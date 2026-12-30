@@ -1,21 +1,18 @@
 import { Mesh } from 'three';
-import { sceneryModels } from './models/scenery.js';
 
-/** Dresses road segments with a city side and a river side. */
+const SIDES = ['left', 'right'];
+
+/** Dresses both sides of a road segment with models of its environment. */
 export class SceneryManager {
   constructor(material, random) {
     this.material = material;
     this.random = random;
-    this.sides = Object.values(sceneryModels).map((models) => ({
-      geometries: models.map((create) => create()),
-      recent: [],
-    }));
   }
 
   /** One mesh per side; recycling a segment only swaps their geometry. */
   createMeshes() {
-    return this.sides.map(({ geometries }) => {
-      const mesh = new Mesh(geometries[0], this.material);
+    return SIDES.map(() => {
+      const mesh = new Mesh(undefined, this.material);
       mesh.castShadow = true;
       mesh.receiveShadow = true;
       mesh.matrixAutoUpdate = false; // Never moves inside its segment.
@@ -23,22 +20,39 @@ export class SceneryManager {
     });
   }
 
-  /** Picks new scenery, avoiding the last two choices so repeats are not obvious. */
-  dress(meshes) {
-    this.sides.forEach(({ geometries, recent }, side) => {
-      const options = geometries.filter((geometry) => !recent.includes(geometry));
-      const choice = options[Math.floor(this.random() * options.length)];
-      recent.push(choice);
-      if (recent.length > 2) recent.shift();
-      meshes[side].geometry = choice;
+  /** `index` counts segments from the start of the environment. */
+  dress(meshes, { sides, landmark }, index) {
+    SIDES.forEach((side, i) => {
+      meshes[i].geometry = landmark
+        ? this.#pickAround(landmark, side, sides[side], index)
+        : this.#pick(sides[side]);
     });
   }
 
-  get allGeometries() {
-    return this.sides.flatMap(({ geometries }) => geometries);
+  /**
+   * Shows the landmark at its fixed places. `approach` is the model that must
+   * stand before it, so nothing hides it; it is not shown twice in a row.
+   * `facing` is the model across the road, for a landmark that needs room there.
+   */
+  #pickAround({ geometry, side: landmarkSide, first, every, approach, facing }, name, side, index) {
+    const isLandmarkAt = (i) => i >= first && (i - first) % every === 0;
+    if (name !== landmarkSide) {
+      return (isLandmarkAt(index) && side.geometries[facing]) || this.#pick(side);
+    }
+    const leadIn = side.geometries[approach];
+    if (isLandmarkAt(index)) return geometry;
+    if (leadIn && isLandmarkAt(index + 1)) return leadIn;
+    return this.#pick(side, isLandmarkAt(index + 2) ? leadIn : null);
   }
 
-  dispose() {
-    for (const geometry of this.allGeometries) geometry.dispose();
+  /** Avoids the last two choices, so repeats are not obvious. */
+  #pick({ geometries, recent }, excluded = null) {
+    const allowed = geometries.filter((geometry) => geometry !== excluded);
+    const fresh = allowed.filter((geometry) => !recent.includes(geometry));
+    const options = fresh.length > 0 ? fresh : allowed;
+    const choice = options[Math.floor(this.random() * options.length)];
+    recent.push(choice);
+    if (recent.length > 2) recent.shift();
+    return choice;
   }
 }

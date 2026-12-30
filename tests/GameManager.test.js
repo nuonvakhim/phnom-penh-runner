@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { CHARACTERS } from '../src/config/catalog.js';
-import { DIFFICULTY, RESUME, SCORE } from '../src/config/constants.js';
+import { CONTINUE, DIFFICULTY, RESUME, SCORE } from '../src/config/constants.js';
 import { speedAt } from '../src/core/difficulty.js';
 import { GameManager } from '../src/core/GameManager.js';
 import { PlayerMovement } from '../src/player/PlayerMovement.js';
@@ -22,7 +22,12 @@ function setup({ obstacles = [], coins = [], isStarted = true } = {}) {
     setLook: (look) => (player.look = look),
   };
   const world = {
-    obstacles: { active: obstacles },
+    obstacles: {
+      active: obstacles,
+      removeBefore(at) {
+        while (obstacles[0]?.at < at) obstacles.shift();
+      },
+    },
     coins: { active: coins, collect: (coin) => (coin.isCollected = true) },
     update() {},
     reset: record('world reset'),
@@ -89,10 +94,10 @@ test('hitting an obstacle ends the run once and freezes the score', () => {
   const { manager, calls } = setup({ obstacles: [{ type: 'tukTuk', lane: 1, at: 20 }] });
   run(manager, 3);
   assert.equal(manager.state, 'gameOver');
-  assert.deepEqual(calls, ['game over true']);
+  assert.deepEqual(calls, ['game over true true']);
   assert.ok(manager.score.distance > 17.5 && manager.score.distance < 19);
   manager.handleAction('left');
-  assert.deepEqual(calls, ['game over true'], 'controls are off after a crash');
+  assert.deepEqual(calls, ['game over true true'], 'controls are off after a crash');
 });
 
 test('slow frames at top speed cannot skip through a thin obstacle', () => {
@@ -149,7 +154,7 @@ test('restarting works only after a crash or a pause', () => {
   run(manager, 1);
   manager.endRun();
   calls.length = 0;
-  manager.handleAction('confirm');
+  manager.start();
   assert.equal(manager.state, 'running');
   assert.deepEqual([movement.distance, manager.score.score], [0, 0]);
   assert.deepEqual(calls, ['world reset', 'camera run', 'run']);
@@ -171,6 +176,82 @@ test('coins are banked exactly once, after a crash or when giving up', () => {
   manager.showMenu();
   assert.equal(progress.coins, 1);
   assert.ok(progress.bestScore > 0);
+});
+
+test('a run goes on once after a crash, at the same place with the same score', () => {
+  const obstacles = [20, 21, 30, 90, 200].map((at) => ({ type: 'tukTuk', lane: 1, at }));
+  const coins = [5, 6].map((at) => ({ lane: 1, at, y: 0.9, isCollected: false }));
+  const { manager, movement, calls } = setup({ obstacles, coins });
+  assert.equal(manager.continueRun(), false, 'not without a crash');
+  run(manager, 3);
+  const { distance } = movement;
+  const { score } = manager.score;
+  calls.length = 0;
+
+  assert.equal(manager.handleAction('confirm'), true);
+  assert.deepEqual([manager.state, manager.isFrozen, movement.isCrashed], ['countdown', false, false]);
+  assert.deepEqual(calls, ['run', 'countdown 3'], 'the world is not built again');
+  assert.equal(manager.handleAction('left'), false);
+  run(manager, RESUME.steps * RESUME.stepTime - 0.1);
+  assert.deepEqual([movement.distance, manager.score.score], [distance, score]);
+  assert.ok(obstacles[0].at >= distance + movement.speed * CONTINUE.clearTime);
+
+  run(manager, 0.2 + CONTINUE.clearTime);
+  assert.equal(manager.state, 'running');
+  assert.ok(manager.score.score > score);
+
+  run(manager, 10);
+  assert.equal(manager.state, 'gameOver');
+  assert.equal(calls.at(-1), 'game over true false');
+  assert.equal(manager.continueRun(), false, 'only once');
+  manager.handleAction('confirm');
+  assert.deepEqual([manager.state, movement.distance], ['running', 0]);
+  manager.endRun();
+  assert.equal(manager.canContinue, true, 'every run has its own continue');
+});
+
+test('a crash in the air continues on the ground', () => {
+  const { manager, movement } = setup();
+  movement.jump();
+  run(manager, 0.2);
+  manager.endRun();
+  manager.continueRun();
+  assert.deepEqual([movement.y, movement.isGrounded], [0, true]);
+  run(manager, RESUME.steps * RESUME.stepTime + 0.1);
+  movement.jump();
+  assert.equal(movement.isGrounded, false);
+});
+
+test('coins count once when a run is continued', () => {
+  const coin = (at) => ({ lane: 1, at, y: 0.9, isCollected: false });
+  for (const finish of ['crash', 'give up']) {
+    const { manager, progress } = setup({ coins: [coin(5), coin(6), coin(25)] });
+    run(manager, 1);
+    manager.endRun();
+    assert.equal(progress.coins, 2, 'saved at once, in case the page is closed');
+    manager.continueRun();
+    run(manager, RESUME.steps * RESUME.stepTime + 2);
+    if (finish === 'crash') manager.endRun();
+    else manager.pause();
+    manager.showMenu();
+    assert.equal(progress.coins, 3);
+    assert.ok(progress.data.bestDistance > 25);
+  }
+});
+
+test('pausing while getting up works like any other pause', () => {
+  const { manager, movement } = setup();
+  run(manager, 1);
+  manager.endRun();
+  manager.continueRun();
+  assert.equal(manager.pause(), true);
+  assert.equal(manager.isFrozen, true);
+  manager.resume();
+  assert.equal(manager.isFrozen, true);
+  const { distance } = movement;
+  run(manager, RESUME.steps * RESUME.stepTime + 0.5);
+  assert.equal(manager.state, 'running');
+  assert.ok(movement.distance > distance);
 });
 
 test('previewing an item does not wear it', () => {

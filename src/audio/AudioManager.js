@@ -1,5 +1,8 @@
 import { Howl, Howler } from 'howler';
-import { COIN_STREAK, QUIET_MUSIC, SOUNDS } from '../config/audio.js';
+import { COIN_STREAK, MUSIC, MUSIC_FADE, QUIET_MUSIC, SOUNDS } from '../config/audio.js';
+
+const createHowl = (src, { volume }, options) =>
+  new Howl({ src: [src], format: src.startsWith('blob:') ? ['wav'] : undefined, volume, ...options });
 
 /**
  * Plays sounds and music with Howler. If audio is not available, every call is
@@ -8,6 +11,13 @@ import { COIN_STREAK, QUIET_MUSIC, SOUNDS } from '../config/audio.js';
 export class AudioManager {
   constructor() {
     this.sounds = {};
+    /** Wanted tunes by name; null until the sound exists. */
+    this.music = new Map();
+    /** Tunes that are fading out. */
+    this.fading = new Set();
+    this.workers = new Set();
+    /** Tune of the current environment. */
+    this.track = null;
     this.isUnlocked = false;
     this.isHidden = false;
     this.settings = { isMuted: false, hasMusic: true };
@@ -30,39 +40,68 @@ export class AudioManager {
     new Howl({ src: ['data:audio/wav;base64,'], preload: false });
     this.applySettings(this.settings);
 
-    const generated = [];
-    for (const [name, { file }] of Object.entries(SOUNDS)) {
-      if (file) this.#addSound(name, file);
-      else generated.push(name);
-    }
-    if (generated.length > 0) this.#generate(generated);
+    this.#create(SOUNDS, Object.keys(SOUNDS), this.#addSound);
+    this.#create(MUSIC, [...this.music.keys()], this.#addMusic);
   }
 
-  #generate(names) {
-    this.worker = new Worker(new URL('./synthWorker.js', import.meta.url), { type: 'module' });
-    let remaining = names.length;
-    this.worker.onmessage = ({ data: { name, file } }) => {
+  /** Calls `add(name, address, onSettled)` for each sound, from its file or generated. */
+  #create(config, names, add) {
+    const generated = names.filter((name) => !config[name].file);
+    for (const name of names) if (config[name].file) add(name, config[name].file);
+    if (generated.length === 0) return;
+
+    const worker = new Worker(new URL('./synthWorker.js', import.meta.url), { type: 'module' });
+    this.workers.add(worker);
+    let remaining = generated.length;
+    worker.onmessage = ({ data: { name, file } }) => {
       const url = URL.createObjectURL(new Blob([file], { type: 'audio/wav' }));
-      this.#addSound(name, url, () => URL.revokeObjectURL(url));
+      add(name, url, () => URL.revokeObjectURL(url));
       remaining -= 1;
-      if (remaining === 0) this.worker.terminate();
+      if (remaining > 0) return;
+      worker.terminate();
+      this.workers.delete(worker);
     };
-    this.worker.postMessage(names);
+    worker.postMessage(generated);
   }
 
-  #addSound(name, src, onSettled = () => {}) {
-    const isMusic = name === 'music';
-    this.sounds[name] = new Howl({
-      src: [src],
-      format: src.startsWith('blob:') ? ['wav'] : undefined,
-      volume: SOUNDS[name].volume,
-      loop: isMusic,
+  #addSound = (name, src, onSettled = () => {}) => {
+    this.sounds[name] = createHowl(src, SOUNDS[name], { onload: onSettled, onloaderror: onSettled });
+  };
+
+  #addMusic = (name, src, onSettled = () => {}) => {
+    // No longer wanted, or asked for twice.
+    if (this.music.get(name) !== null) return onSettled();
+    const howl = createHowl(src, MUSIC[name], {
+      loop: true,
       onload: () => {
         onSettled();
-        if (isMusic) this.#updateMusic();
+        this.#updateMusic();
       },
       onloaderror: onSettled,
+      onfade: () => this.#finishFade(name, howl),
     });
+    this.music.set(name, howl);
+  };
+
+  /** Prepares a tune, so it is ready when setTrack() needs it. */
+  loadMusic(name) {
+    if (this.music.has(name)) return;
+    this.music.set(name, null);
+    if (this.isUnlocked) this.#create(MUSIC, [name], this.#addMusic);
+  }
+
+  /** Frees a tune, after its fade if it is still being heard. */
+  unloadMusic(name) {
+    const howl = this.music.get(name);
+    this.music.delete(name);
+    if (howl && !this.fading.has(howl)) howl.unload();
+  }
+
+  /** Fades to the tune of another environment, as soon as that tune is ready. */
+  setTrack(name) {
+    if (name === this.track) return;
+    this.track = name;
+    this.#updateMusic();
   }
 
   play(name) {
@@ -101,21 +140,47 @@ export class AudioManager {
   }
 
   #updateMusic() {
-    const { music } = this.sounds;
-    if (music?.state() !== 'loaded') return;
-
     const { isMuted, hasMusic } = this.settings;
+    const current = this.music.get(this.track);
+    const others = [...this.music.values(), ...this.fading].filter((howl) => howl && howl !== current);
+
     if (this.musicMode === 'off' || !hasMusic || isMuted || this.isHidden) {
-      music.pause();
+      current?.pause();
+      for (const howl of others) howl.stop();
       return;
     }
-    music.volume(SOUNDS.music.volume * (this.musicMode === 'quiet' ? QUIET_MUSIC : 1));
-    if (!music.playing()) music.play(); // Continues where it was paused.
+    if (current?.state() !== 'loaded') return; // The previous tune plays until then.
+
+    const isChange = others.some((howl) => howl.playing());
+    for (const howl of others) this.#fadeOut(howl);
+
+    const volume = MUSIC[this.track].volume * (this.musicMode === 'quiet' ? QUIET_MUSIC : 1);
+    current.volume(volume);
+    if (current.playing()) return;
+    current.play(); // Continues where it was paused.
+    if (isChange) current.fade(0, volume, MUSIC_FADE);
+  }
+
+  #fadeOut(howl) {
+    if (!howl.playing() || this.fading.has(howl)) return;
+    this.fading.add(howl);
+    howl.fade(howl.volume(), 0, MUSIC_FADE);
+  }
+
+  /** Runs when a fade ends or is interrupted. */
+  #finishFade(name, howl) {
+    if (!this.fading.delete(howl)) return; // It was fading in.
+    if (this.music.get(name) !== howl) howl.unload();
+    else if (name !== this.track) howl.stop();
   }
 
   dispose() {
-    this.worker?.terminate();
-    for (const sound of Object.values(this.sounds)) sound.unload();
+    for (const worker of this.workers) worker.terminate();
+    for (const howl of [...Object.values(this.sounds), ...this.music.values(), ...this.fading]) {
+      howl?.unload();
+    }
     this.sounds = {};
+    this.music.clear();
+    this.fading.clear();
   }
 }

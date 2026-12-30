@@ -1,8 +1,7 @@
-import { Group, Mesh } from 'three';
-import { OBSTACLES, WORLD } from '../config/constants.js';
+import { BufferGeometry, Group, Mesh } from 'three';
+import { WORLD } from '../config/constants.js';
 import { ObjectPool } from '../core/ObjectPool.js';
 import { laneX } from '../utils/lanes.js';
-import { buildModel, obstacleModels } from './models/obstacles.js';
 
 /** Shows planned obstacles using pooled meshes that share geometry and material. */
 export class ObstacleManager {
@@ -13,49 +12,53 @@ export class ObstacleManager {
     this.active = [];
 
     this.material = material;
-    /** Colour variants of each type. */
-    this.created = 0;
-    this.geometries = {};
-    this.pools = {};
-    for (const type of Object.keys(OBSTACLES)) {
-      this.geometries[type] = obstacleModels[type].map(buildModel);
-      this.pools[type] = new ObjectPool(() => this.#createObstacle(type));
-    }
+    /** Held by unused meshes, so they never keep an unloaded environment in memory. */
+    this.empty = new BufferGeometry();
+    this.pool = new ObjectPool(() => this.#createObstacle());
+    this.spawned = 0;
   }
 
-  /** Each pooled obstacle keeps its variant; variants are handed out in turn. */
-  #createObstacle(type) {
-    const variants = this.geometries[type];
-    this.created += 1;
-    const mesh = new Mesh(variants[this.created % variants.length], this.material);
-    mesh.name = type;
+  #createObstacle() {
+    const mesh = new Mesh(this.empty, this.material);
     mesh.castShadow = true;
     mesh.receiveShadow = true;
     this.object.add(mesh);
-    return { type, lane: 0, at: 0, mesh };
+    return { type: null, lane: 0, at: 0, mesh };
   }
 
-  spawnRow({ at, obstacles }) {
+  /** `models` holds the colour variants of each type; they are used in turn. */
+  spawnRow({ at, obstacles }, models) {
     for (const { type, lane } of obstacles) {
-      const obstacle = this.pools[type].acquire();
+      const variants = models[type];
+      this.spawned += 1;
+      const obstacle = this.pool.acquire();
+      obstacle.type = type;
       obstacle.lane = lane;
       obstacle.at = at;
+      obstacle.mesh.name = type;
+      obstacle.mesh.geometry = variants[this.spawned % variants.length];
       obstacle.mesh.position.set(laneX(lane), 0, -at);
       obstacle.mesh.visible = true;
       this.active.push(obstacle);
     }
   }
 
-  /** Returns obstacles that are behind the camera to their pools. */
+  /** Returns obstacles that are behind the camera to the pool. */
   update(distance) {
-    while (this.active.length > 0 && this.active[0].at < distance - WORLD.keepBehind) {
+    this.removeBefore(distance - WORLD.keepBehind);
+  }
+
+  /** Removes every obstacle nearer than `at`, in metres from the start. */
+  removeBefore(at) {
+    while (this.active.length > 0 && this.active[0].at < at) {
       this.#recycle(this.active.shift());
     }
   }
 
   #recycle(obstacle) {
     obstacle.mesh.visible = false;
-    this.pools[obstacle.type].release(obstacle);
+    obstacle.mesh.geometry = this.empty;
+    this.pool.release(obstacle);
   }
 
   reset() {
@@ -63,11 +66,7 @@ export class ObstacleManager {
     this.active.length = 0;
   }
 
-  get allGeometries() {
-    return Object.values(this.geometries).flat();
-  }
-
   dispose() {
-    for (const geometry of this.allGeometries) geometry.dispose();
+    this.empty.dispose();
   }
 }

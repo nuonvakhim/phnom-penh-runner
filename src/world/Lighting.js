@@ -1,14 +1,14 @@
 import { DirectionalLight, Group, HemisphereLight } from 'three';
 
-/** Warm sun with shadows, plus soft sky fill. */
+/** Sun with shadows, plus soft sky fill. Colours come from the environment. */
 export class Lighting {
   constructor() {
     this.object = new Group();
     this.object.name = 'Lighting';
 
-    const sky = new HemisphereLight(0xdff3ff, 0xb59a6a, 1.6);
+    this.fill = new HemisphereLight();
 
-    this.sun = new DirectionalLight(0xfff0d0, 2.6);
+    this.sun = new DirectionalLight();
     this.sun.position.set(13, 23, 1);
     this.sun.target.position.set(0, 0, -22);
     this.sun.shadow.normalBias = 0.03;
@@ -24,7 +24,15 @@ export class Lighting {
     shadowCamera.near = 1;
     shadowCamera.far = 65;
 
-    this.object.add(sky, this.sun, this.sun.target);
+    this.object.add(this.fill, this.sun, this.sun.target);
+  }
+
+  setAtmosphere({ sun, sunIntensity, fillSky, fillGround, fillIntensity }) {
+    this.sun.color.copy(sun);
+    this.sun.intensity = sunIntensity;
+    this.fill.color.copy(fillSky);
+    this.fill.groundColor.copy(fillGround);
+    this.fill.intensity = fillIntensity;
   }
 
   /** `shadowMap` is [width, height], or null to turn shadows off. */

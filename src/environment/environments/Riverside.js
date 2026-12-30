@@ -1,7 +1,8 @@
-import { WORLD } from '../../config/constants.js';
-import { box, mergeParts, place } from '../../utils/geometry.js';
-import { pavilion, shophouse, temple, templeWall } from './buildings.js';
-import { foodCart, motorbike } from './obstacles.js';
+import { COLORS, WORLD } from '../../config/constants.js';
+import { box, cylinder, place, tapered } from '../../utils/geometry.js';
+import { pavilion, temple, templeWall } from '../../world/models/buildings.js';
+import { on, terrace } from '../../world/models/layout.js';
+import { foodCart, motorbike, obstacleModels } from '../../world/models/obstacles.js';
 import {
   bench,
   cafeTable,
@@ -14,15 +15,17 @@ import {
   powerLines,
   riverBoat,
   shadeTree,
-} from './props.js';
+} from '../../world/models/props.js';
+import { HORIZON, KERB, pavingJoints, road, slab } from '../../world/models/street.js';
 
 /*
- * Ready-made street sides. Each fills one road segment, from z = 0 to
- * z = -WORLD.segmentLength, and becomes a single geometry.
+ * Phnom Penh Riverside: shophouses and a temple on the left, the palm-lined
+ * quay and the Tonle Sap on the right. All models are stylised placeholders.
  */
 const LENGTH = WORLD.segmentLength;
-const PAVEMENT_Y = 0.2;
-const BUILDING_X = -8.3;
+const PAVEMENT_END = 8.3; // City side; buildings start here.
+const QUAY_END = 10.8; // River side; the water starts here.
+const FAR_BANK = 80;
 const WATER_Y = -1.6;
 const RAILING_X = 10.5;
 
@@ -33,11 +36,46 @@ const CREAM = 0xf6e6c4;
 const SKY = 0x9cc9ea;
 const CORAL = 0xee8a63;
 
-const on = (parts, x, z, turn = 0, scale = 1) => place(parts, [x, PAVEMENT_Y, z], turn, scale);
+function street() {
+  const parts = [
+    ...road(),
+    slab(COLORS.ground, -HORIZON, -PAVEMENT_END, 0.1, 0.1),
+    slab(COLORS.sidewalk, -PAVEMENT_END, -KERB, 0.2, 0.2),
+    slab(COLORS.quay, KERB, QUAY_END, 0.2, 2.2),
+    slab(COLORS.water, QUAY_END, FAR_BANK, WATER_Y, 0.1),
+    slab(COLORS.farBank, FAR_BANK, HORIZON, -0.8, 1),
+    ...pavingJoints(COLORS.sidewalkJoint, -PAVEMENT_END),
+    ...pavingJoints(COLORS.quayJoint, QUAY_END),
+  ];
+  // Light catching the water, and bushes along the far bank.
+  for (let i = 0; i < 14; i += 1) {
+    const x = 14 + ((i * 17) % 60);
+    parts.push(box(COLORS.waterLight, [2 + (i % 3), 0.02, 0.18], [x, WATER_Y, -1 - i * 2.1]));
+  }
+  for (let i = 0; i < 6; i += 1) {
+    parts.push(box(COLORS.farTrees, [5, 2 + (i % 3), 4.2], [FAR_BANK + 4, 0.2 + (i % 3) / 2, -2.5 - i * 5]));
+  }
+  return parts;
+}
 
-/** Five shophouses side by side; `null` leaves a gap. */
-const terrace = (houses) =>
-  houses.flatMap((house, i) => (house ? on(shophouse(house), BUILDING_X, -3 - i * 6) : []));
+/** Hazy towers across the river. Too far away to ever get closer. */
+function backdrop() {
+  const haze = 0xb4dbeb;
+  const hazeLight = 0xc3e4f0;
+  const z = -124;
+  const tower = (color, x, width, height) => box(color, [width, height, 2], [x, height / 2 - 2, z]);
+  return [
+    tower(hazeLight, 22, 5, 9),
+    tower(haze, 30, 4, 13),
+    tower(hazeLight, 37, 6, 8),
+    // Tower with a curved top, like Vattanac Capital.
+    tower(haze, 46, 5, 20),
+    tapered(haze, [5, 5, 2], [46, 20.5, z], [0.35, 1]),
+    tower(hazeLight, 55, 7, 11),
+    tower(haze, 64, 4, 15),
+    cylinder(hazeLight, [0.1, 3, 10], [14, 3, z], 8), // Stupa.
+  ];
+}
 
 const HOUSES = {
   yellow: { floors: 3, wall: YELLOW, shutter: 0x2f7f6f, awning: 0xd8323c, sign: 0x1f49a8 },
@@ -155,9 +193,24 @@ const riverChunks = [
   ],
 ];
 
-export const sceneryModels = {
-  city: cityChunks.map((create) => () =>
-    mergeParts([...create(), ...powerLines(-7.6, LENGTH)]),
-  ),
-  river: riverChunks.map((create) => () => mergeParts(create())),
+const { barrier, motorbike: motorbikes, banner, tukTuk, foodCart: foodCarts } = obstacleModels;
+
+export default {
+  atmosphere: {
+    skyTop: COLORS.sky,
+    horizon: COLORS.horizon,
+    cloud: 0xffffff,
+    sun: 0xfff0d0,
+    sunIntensity: 2.6,
+    fillSky: 0xdff3ff,
+    fillGround: 0xb59a6a,
+    fillIntensity: 1.6,
+    fogNear: 45,
+    fogFar: 130,
+  },
+  street,
+  backdrop,
+  left: cityChunks.map((create) => () => [...create(), ...powerLines(-7.6, LENGTH)]),
+  right: riverChunks,
+  obstacles: { barrier, motorbike: motorbikes, banner, tukTuk, foodCart: foodCarts },
 };

@@ -1,8 +1,8 @@
 import { COIN, COURSE, LANE_COUNT, MOVEMENT, OBSTACLES } from '../config/constants.js';
 import { difficultyAt, speedAt } from '../core/difficulty.js';
 
-const TYPES_BY_ACTION = { jump: [], slide: [], block: [] };
-for (const [type, { action }] of Object.entries(OBSTACLES)) TYPES_BY_ACTION[action].push(type);
+const ALL_TYPES = { jump: [], slide: [], block: [] };
+for (const [type, { action }] of Object.entries(OBSTACLES)) ALL_TYPES[action].push(type);
 
 /**
  * Decides which obstacles and coins come next. Rules only, no Three.js.
@@ -15,8 +15,10 @@ for (const [type, { action }] of Object.entries(OBSTACLES)) TYPES_BY_ACTION[acti
  *  - Coins always mark a safe way through their row.
  */
 export class CoursePlanner {
-  constructor(random = Math.random) {
+  /** `typesAt(at)` returns the obstacle types of that place, grouped by action. */
+  constructor(random = Math.random, typesAt = () => ALL_TYPES) {
     this.random = random;
+    this.typesAt = typesAt;
     this.reset();
   }
 
@@ -39,13 +41,14 @@ export class CoursePlanner {
     }
 
     const row = { at: this.nextRowAt, obstacles: [], coins: this.#planCoins(actions) };
+    const typesByAction = this.typesAt(row.at);
     actions.forEach((action, lane) => {
       if (action === 'free') {
         this.freeStreaks[lane] += 1;
         return;
       }
       this.freeStreaks[lane] = 0;
-      const types = TYPES_BY_ACTION[action];
+      const types = typesByAction[action];
       row.obstacles.push({ type: types[this.#randomIndex(types.length)], lane });
     });
 

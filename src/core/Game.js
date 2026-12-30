@@ -1,7 +1,17 @@
-import { Color, Fog, PCFShadowMap, Scene, Timer, WebGLRenderer } from 'three';
+import {
+  Color,
+  Fog,
+  MeshLambertMaterial,
+  PCFShadowMap,
+  Scene,
+  Timer,
+  WebGLRenderer,
+} from 'three';
 import { CameraController } from '../camera/CameraController.js';
 import { AudioManager } from '../audio/AudioManager.js';
-import { COLORS, FOG, QUALITY_LEVELS, RENDER } from '../config/constants.js';
+import { QUALITY_LEVELS, RENDER } from '../config/constants.js';
+import { EnvironmentManager } from '../environment/EnvironmentManager.js';
+import { EnvironmentTransition } from '../environment/EnvironmentTransition.js';
 import { InputController } from '../input/InputController.js';
 import { Player } from '../player/Player.js';
 import { PlayerProgress } from '../progress/PlayerProgress.js';
@@ -27,13 +37,25 @@ export class Game {
     container.append(this.renderer.domElement);
 
     this.scene = new Scene();
-    this.scene.background = new Color(COLORS.horizon);
-    this.scene.fog = new Fog(COLORS.horizon, FOG.near, FOG.far);
+    this.scene.background = new Color(); // Set by the environment, like the fog.
+    this.scene.fog = new Fog(0xffffff);
 
     this.cameraController = new CameraController();
     this.lighting = new Lighting();
     this.sky = new Sky();
-    this.world = new WorldGenerator();
+    this.audio = new AudioManager();
+    this.ui = new UIManager(uiRoot);
+
+    /** Shared by every model built from coloured parts. */
+    this.material = new MeshLambertMaterial({ vertexColors: true });
+    this.environments = new EnvironmentManager({
+      material: this.material,
+      transition: new EnvironmentTransition(this),
+      onLoad: ({ music }) => this.audio.loadMusic(music),
+      onUnload: ({ music }) => this.audio.unloadMusic(music),
+      onEnter: this.#enterEnvironment,
+    });
+    this.world = new WorldGenerator(this.environments, this.material);
     this.player = new Player();
     this.scene.add(
       this.sky.object,
@@ -43,8 +65,6 @@ export class Game {
     );
 
     this.quality = new QualityMonitor();
-    this.audio = new AudioManager();
-    this.ui = new UIManager(uiRoot);
     this.manager = new GameManager({
       player: this.player,
       world: this.world,
@@ -72,6 +92,12 @@ export class Game {
     this.#resize();
     this.#warmUp();
   }
+
+  #enterEnvironment = (environment, { isStart }) => {
+    this.audio.setTrack(environment.music);
+    if (isStart) this.ui.hidePlace();
+    else this.ui.announcePlace(environment);
+  };
 
   /** Uploads all models once, hidden behind the first real frame. */
   #warmUp() {
@@ -184,6 +210,8 @@ export class Game {
     this.ui.dispose();
     this.player.dispose();
     this.world.dispose();
+    this.environments.dispose();
+    this.material.dispose();
     this.lighting.dispose();
     this.sky.dispose();
     this.renderer.dispose();
